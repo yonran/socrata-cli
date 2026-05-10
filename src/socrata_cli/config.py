@@ -10,7 +10,6 @@ else:
     import tomli as tomllib
 from pathlib import Path
 
-import platformdirs
 import tomli_w
 
 
@@ -27,7 +26,7 @@ class AppConfig:
 
 
 def config_path() -> Path:
-    d = Path(platformdirs.user_config_dir("socrata"))
+    d = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "socrata"
     d.mkdir(parents=True, exist_ok=True)
     return d / "config.toml"
 
