@@ -56,6 +56,8 @@ def profile_list() -> None:
         default_marker = "[bold green]*[/bold green]" if name == cfg.default_profile else ""
         table.add_row(name, profile.domain, default_marker)
 
+    table.add_row("public", "[dim]any[/dim]", "")
+
     console.print(table)
 
 
