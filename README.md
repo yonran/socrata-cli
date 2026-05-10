@@ -1,14 +1,38 @@
-# soda-cli
+# socrata-cli
 
 An unofficial command-line interface for the [Socrata Open Data API (SODA)](https://dev.socrata.com/).
 
 ## Installation
 
+Install the latest published release from PyPI:
+
+```sh
+uv tool install socrata-cli
 ```
+
+or:
+
+```sh
 pip install socrata-cli
 ```
 
 Requires Python 3.9+.
+
+To install directly from GitHub before a PyPI release is available, or to test
+a development build that has not been published to PyPI:
+
+```sh
+uv tool install git+https://github.com/yonran/socrata-cli.git
+```
+
+Pin a tag for reproducible installs:
+
+```sh
+uv tool install git+https://github.com/yonran/socrata-cli.git@v0.1.0
+```
+
+Use PyPI for normal installation once a version has been released. Use GitHub
+URLs for unreleased changes, private testing, or exact commit installs.
 
 ## Quickstart
 
@@ -114,6 +138,37 @@ List column names, types, and descriptions.
 | `-c / --creds` | Credential set to use for this invocation |
 | `--domain` | Override domain for this invocation |
 | `--timeout` | Request timeout in seconds (default: 10) |
+
+## Releasing
+
+This project publishes `socrata-cli` to PyPI from GitHub Actions using PyPI
+trusted publishing. No PyPI API token is stored in GitHub.
+
+GitHub installs and PyPI releases serve different purposes:
+
+| Source | Use for |
+|---|---|
+| PyPI (`uv tool install socrata-cli`) | Normal public installs, dependency constraints, package mirrors, and stable releases |
+| GitHub (`uv tool install git+https://...`) | Unreleased changes, private testing, and pinning an exact tag or commit before publishing |
+
+One-time PyPI setup:
+
+1. Create or claim the `socrata-cli` project on PyPI.
+2. Add a trusted publisher for the GitHub repository.
+3. Use workflow filename `.github/workflows/publish.yml`.
+4. Use environment name `pypi`.
+
+To publish a release:
+
+```sh
+uv build --clear
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The publish workflow builds the source distribution and wheel, then uploads
+them to PyPI. PyPI attestations are enabled in the publish step and are tied to
+GitHub's OIDC identity for the workflow run.
 
 ## License
 
