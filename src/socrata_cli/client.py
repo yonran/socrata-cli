@@ -41,7 +41,7 @@ def parse_dataset_ref(ref: str) -> tuple[str | None, str]:
 def make_client(domain: str, key_id: str, key_secret: str, timeout: int = 10) -> Socrata:
     return Socrata(
         domain,
-        app_token=key_id,
+        app_token=None,
         username=key_id,
         password=key_secret,
         timeout=timeout,
