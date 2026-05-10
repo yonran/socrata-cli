@@ -6,12 +6,12 @@ from urllib.parse import urlparse
 import typer
 from sodapy import Socrata
 
-from .config import get_profile, load_config, resolve_profile_name
+from .config import get_creds, load_config
 from .keychain import get_credentials
 
 
 _FOUR_BY_FOUR = re.compile(r"^[a-z0-9]{4}-[a-z0-9]{4}$", re.IGNORECASE)
-_PUBLIC_PROFILE = "public"
+_PUBLIC_CREDS = "public"
 
 
 def parse_dataset_ref(ref: str) -> tuple[str | None, str]:
@@ -52,72 +52,79 @@ def make_public_client(domain: str, timeout: int = 10) -> Socrata:
     return Socrata(domain, app_token=None, timeout=timeout)
 
 
+def _enabled_creds_for(cfg, domain: str) -> str | None:
+    return next(
+        (name for name, c in cfg.creds.items() if c.domain == domain and c.enabled),
+        None,
+    )
+
+
 def make_client_for(
     *,
     url_domain: str | None,
-    ctx_profile: str | None,
+    ctx_creds: str | None,
     ctx_domain: str | None,
     ctx_timeout: int,
 ) -> Socrata:
-    """Resolve domain + credentials using override precedence and return a Socrata client.
+    """Resolve domain + credentials and return a Socrata client.
 
-    Precedence: URL domain > --domain flag > profile domain.
-    Falls back to an unauthenticated public client when domain is known but no profile exists.
+    Precedence: URL domain > --domain flag > default_domain.
+    Auto-matches the enabled credential set for the resolved domain.
+    Falls back to unauthenticated public client when no credential is enabled for the domain.
     """
-    domain = url_domain or ctx_domain  # domain known without a profile?
+    domain = url_domain or ctx_domain
 
-    if ctx_profile == _PUBLIC_PROFILE:
+    if ctx_creds == _PUBLIC_CREDS:
         if not domain:
             raise typer.BadParameter(
-                "--profile public requires a domain. Pass a full URL or use --domain.",
-                param_hint="'--profile'",
+                "--creds public requires a domain. Pass a full URL or use --domain.",
+                param_hint="'--creds'",
             )
         return make_public_client(domain, ctx_timeout)
 
     cfg = load_config()
 
-    if ctx_profile:
-        # Explicit --profile requested — require it and its credentials.
-        profile = get_profile(cfg, ctx_profile)
-        key_id, key_secret = get_credentials(ctx_profile)
-        if url_domain and url_domain != profile.domain:
+    if ctx_creds:
+        c = get_creds(cfg, ctx_creds)
+        if url_domain and url_domain != c.domain:
             raise typer.BadParameter(
-                f"Profile '{ctx_profile}' is configured for '{profile.domain}' "
+                f"Credentials '{ctx_creds}' are for '{c.domain}' "
                 f"but the dataset URL points to '{url_domain}'.\n"
-                f"To fix: use --profile public for unauthenticated access, "
-                f"or add a profile for '{url_domain}' with: "
-                f"socrata profile add <name>",
-                param_hint="'--profile'",
+                f"To fix: use --creds public for unauthenticated access, "
+                f"or add credentials for '{url_domain}' with: "
+                f"socrata config creds add <name>",
+                param_hint="'--creds'",
             )
-        return make_client(domain or profile.domain, key_id, key_secret, ctx_timeout)
+        key_id, key_secret = get_credentials(ctx_creds)
+        return make_client(domain or c.domain, key_id, key_secret, ctx_timeout)
 
-    # Try to use the default/sole profile for authenticated access.
-    try:
-        profile_name = resolve_profile_name(cfg, None)
-        profile = get_profile(cfg, profile_name)
-        key_id, key_secret = get_credentials(profile_name)
-        if url_domain and url_domain != profile.domain:
-            raise typer.BadParameter(
-                f"Your default profile '{profile_name}' is configured for '{profile.domain}' "
-                f"but the dataset URL points to '{url_domain}'.\n"
-                f"To fix: use --profile public for unauthenticated access, "
-                f"add a profile for '{url_domain}' with: socrata profile add <name>, "
-                f"or switch your default with: socrata profile use <name>",
-                param_hint="'--profile'",
-            )
-        return make_client(domain or profile.domain, key_id, key_secret, ctx_timeout)
-    except RuntimeError:
-        # No profile configured — fall back to public (unauthenticated) if domain is known.
-        if domain:
-            return make_public_client(domain, ctx_timeout)
-        raise  # No domain and no profile — can't proceed.
+    if url_domain:
+        active = _enabled_creds_for(cfg, url_domain)
+        if active:
+            key_id, key_secret = get_credentials(active)
+            return make_client(url_domain, key_id, key_secret, ctx_timeout)
+        return make_public_client(url_domain, ctx_timeout)
+
+    # Bare 4x4 — use default_domain.
+    effective_domain = ctx_domain or cfg.default_domain
+    if not effective_domain:
+        raise typer.BadParameter(
+            "No domain could be determined. Pass a full URL, use --domain, "
+            "or set a default with: socrata config domain set <domain>",
+            param_hint="'DATASET_REF'",
+        )
+    active = _enabled_creds_for(cfg, effective_domain)
+    if active:
+        key_id, key_secret = get_credentials(active)
+        return make_client(effective_domain, key_id, key_secret, ctx_timeout)
+    return make_public_client(effective_domain, ctx_timeout)
 
 
 def get_client_from_ctx(ctx: "typer.Context", url_domain: str | None = None) -> Socrata:
     obj = ctx.obj or {}
     return make_client_for(
         url_domain=url_domain,
-        ctx_profile=obj.get("profile"),
+        ctx_creds=obj.get("creds"),
         ctx_domain=obj.get("domain"),
         ctx_timeout=obj.get("timeout", 10),
     )

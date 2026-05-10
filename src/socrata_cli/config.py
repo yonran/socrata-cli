@@ -15,14 +15,15 @@ import tomli_w
 
 
 @dataclass
-class ProfileConfig:
+class CredsConfig:
     domain: str
+    enabled: bool = False
 
 
 @dataclass
 class AppConfig:
-    default_profile: str | None = None
-    profiles: dict[str, ProfileConfig] = field(default_factory=dict)
+    default_domain: str | None = None
+    creds: dict[str, CredsConfig] = field(default_factory=dict)
 
 
 def config_path() -> Path:
@@ -31,29 +32,42 @@ def config_path() -> Path:
     return d / "config.toml"
 
 
+def _normalize(creds: dict[str, CredsConfig]) -> None:
+    """Ensure at most one enabled cred per domain (first-enabled wins)."""
+    seen: set[str] = set()
+    for c in creds.values():
+        if c.enabled:
+            if c.domain in seen:
+                c.enabled = False
+            else:
+                seen.add(c.domain)
+
+
 def load_config() -> AppConfig:
     p = config_path()
     if not p.exists():
         return AppConfig()
     with p.open("rb") as f:
         data = tomllib.load(f)
-    profiles = {
-        name: ProfileConfig(domain=v["domain"])
-        for name, v in data.get("profiles", {}).items()
+    creds = {
+        name: CredsConfig(domain=v["domain"], enabled=bool(v.get("enabled", False)))
+        for name, v in data.get("creds", {}).items()
     }
+    _normalize(creds)
     return AppConfig(
-        default_profile=data.get("default_profile"),
-        profiles=profiles,
+        default_domain=data.get("default_domain"),
+        creds=creds,
     )
 
 
 def save_config(cfg: AppConfig) -> None:
+    _normalize(cfg.creds)
     data: dict = {}
-    if cfg.default_profile is not None:
-        data["default_profile"] = cfg.default_profile
-    data["profiles"] = {
-        name: {"domain": p.domain}
-        for name, p in cfg.profiles.items()
+    if cfg.default_domain is not None:
+        data["default_domain"] = cfg.default_domain
+    data["creds"] = {
+        name: {"domain": c.domain, "enabled": c.enabled}
+        for name, c in cfg.creds.items()
     }
     p = config_path()
     tmp = p.with_suffix(".tmp")
@@ -62,25 +76,10 @@ def save_config(cfg: AppConfig) -> None:
     os.replace(tmp, p)
 
 
-def get_profile(cfg: AppConfig, name: str) -> ProfileConfig:
-    if name not in cfg.profiles:
-        raise KeyError(f"Profile '{name}' not found. Run `socrata profile list` to see available profiles.")
-    return cfg.profiles[name]
-
-
-def resolve_profile_name(cfg: AppConfig, override: str | None) -> str:
-    if override:
-        return override
-    if cfg.default_profile:
-        return cfg.default_profile
-    if len(cfg.profiles) == 1:
-        return next(iter(cfg.profiles))
-    if not cfg.profiles:
-        raise RuntimeError(
-            "No profiles configured. Run `socrata profile add <name>` to get started."
+def get_creds(cfg: AppConfig, name: str) -> CredsConfig:
+    if name not in cfg.creds:
+        raise KeyError(
+            f"Credentials '{name}' not found. "
+            "Run `socrata config creds list` to see available credentials."
         )
-    raise RuntimeError(
-        "Multiple profiles exist but no default is set. "
-        "Run `socrata profile use <name>` to set a default, "
-        "or pass `--profile <name>` to select one."
-    )
+    return cfg.creds[name]

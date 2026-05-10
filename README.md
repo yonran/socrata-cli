@@ -26,22 +26,34 @@ socrata dataset metadata pitq-e56w
 socrata dataset columns pitq-e56w
 ```
 
-## Authentication
+## Configuration
 
-Create an API Key at `https://<your-domain>/profile/edit/developer_settings`, then add a profile:
+### Credentials
+
+Create an API Key at `https://<your-domain>/profile/edit/developer_settings`, then add a credential set:
 
 ```sh
-socrata profile add mysf
+socrata config creds add mysf
 # prompts for domain, Key ID, and Key Secret
 ```
 
-Set it as the default:
+Enable a credential set for its domain (only one active per domain at a time):
 
 ```sh
-socrata profile use mysf
+socrata config creds use mysf
 ```
 
-Use `--profile public` to make unauthenticated requests.
+Use `--creds public` to force unauthenticated access for a single invocation.
+
+### Default domain
+
+Set a default domain so you can use bare 4x4 dataset IDs without a full URL:
+
+```sh
+socrata config domain set data.sfgov.org
+```
+
+When a full URL is provided, its domain is used directly and the matching enabled credential set is selected automatically.
 
 ## Commands
 
@@ -79,21 +91,28 @@ Show dataset name, description, column types, and update timestamps.
 
 List column names, types, and descriptions.
 
-### `socrata profile`
+### `socrata config creds`
 
 | Subcommand | Description |
 |---|---|
-| `add NAME` | Add or update a profile |
-| `list` | List all profiles |
-| `use NAME` | Set the default profile |
-| `remove NAME` | Delete a profile and its credentials |
+| `add NAME` | Add or update a credential set |
+| `list` | List all credential sets |
+| `use NAME` | Enable a credential set for its domain |
+| `remove NAME` | Delete a credential set and its stored keys |
+
+### `socrata config domain`
+
+| Subcommand | Description |
+|---|---|
+| `set DOMAIN` | Set the default domain for bare dataset IDs |
+| `remove` | Clear the default domain |
 
 ## Global Options
 
 | Option | Description |
 |---|---|
-| `-p / --profile` | Profile to use for this invocation |
-| `--domain` | Override domain |
+| `-c / --creds` | Credential set to use for this invocation |
+| `--domain` | Override domain for this invocation |
 | `--timeout` | Request timeout in seconds (default: 10) |
 
 ## License
