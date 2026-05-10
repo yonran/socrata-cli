@@ -80,6 +80,15 @@ def make_client_for(
         # Explicit --profile requested — require it and its credentials.
         profile = get_profile(cfg, ctx_profile)
         key_id, key_secret = get_credentials(ctx_profile)
+        if url_domain and url_domain != profile.domain:
+            raise typer.BadParameter(
+                f"Profile '{ctx_profile}' is configured for '{profile.domain}' "
+                f"but the dataset URL points to '{url_domain}'.\n"
+                f"To fix: use --profile public for unauthenticated access, "
+                f"or add a profile for '{url_domain}' with: "
+                f"socrata profile add <name>",
+                param_hint="'--profile'",
+            )
         return make_client(domain or profile.domain, key_id, key_secret, ctx_timeout)
 
     # Try to use the default/sole profile for authenticated access.
@@ -87,6 +96,15 @@ def make_client_for(
         profile_name = resolve_profile_name(cfg, None)
         profile = get_profile(cfg, profile_name)
         key_id, key_secret = get_credentials(profile_name)
+        if url_domain and url_domain != profile.domain:
+            raise typer.BadParameter(
+                f"Your default profile '{profile_name}' is configured for '{profile.domain}' "
+                f"but the dataset URL points to '{url_domain}'.\n"
+                f"To fix: use --profile public for unauthenticated access, "
+                f"add a profile for '{url_domain}' with: socrata profile add <name>, "
+                f"or switch your default with: socrata profile use <name>",
+                param_hint="'--profile'",
+            )
         return make_client(domain or profile.domain, key_id, key_secret, ctx_timeout)
     except RuntimeError:
         # No profile configured — fall back to public (unauthenticated) if domain is known.
