@@ -56,7 +56,8 @@ def profile_list() -> None:
         default_marker = "[bold green]*[/bold green]" if name == cfg.default_profile else ""
         table.add_row(name, profile.domain, default_marker)
 
-    table.add_row("public", "[dim]any[/dim]", "")
+    public_marker = "[bold green]*[/bold green]" if cfg.default_profile == "public" else ""
+    table.add_row("public", "[dim]any[/dim]", public_marker)
 
     console.print(table)
 
@@ -66,6 +67,8 @@ def profile_remove(
     name: str = typer.Argument(..., help="Profile name to remove"),
 ) -> None:
     """Remove a profile and its stored credentials."""
+    if name == "public":
+        raise typer.BadParameter("'public' is a built-in profile and cannot be removed.")
     cfg = load_config()
     get_profile(cfg, name)  # raises if not found
 
@@ -86,7 +89,8 @@ def profile_use(
 ) -> None:
     """Set a profile as the default."""
     cfg = load_config()
-    get_profile(cfg, name)  # raises if not found
+    if name != "public":
+        get_profile(cfg, name)  # raises if not found
     cfg.default_profile = name
     save_config(cfg)
     console.print(f"[green]Default profile set to '{name}'.[/green]")
