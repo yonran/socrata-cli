@@ -1,8 +1,21 @@
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 import typer
+
+
+class _SodapyHint(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        if "app_token" in msg and "throttling" in msg:
+            record.msg = "%s Run `socrata profile add <name>` to add credentials."
+            record.args = (msg,)
+        return True
+
+
+logging.getLogger().addFilter(_SodapyHint())
 
 from .commands import dataset, profile
 

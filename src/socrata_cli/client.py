@@ -1,18 +1,17 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
+import typer
 from sodapy import Socrata
 
 from .config import get_profile, load_config, resolve_profile_name
 from .keychain import get_credentials
 
-if TYPE_CHECKING:
-    import typer
 
 _FOUR_BY_FOUR = re.compile(r"^[a-z0-9]{4}-[a-z0-9]{4}$", re.IGNORECASE)
+_PUBLIC_PROFILE = "public"
 
 
 def parse_dataset_ref(ref: str) -> tuple[str | None, str]:
@@ -66,6 +65,15 @@ def make_client_for(
     Falls back to an unauthenticated public client when domain is known but no profile exists.
     """
     domain = url_domain or ctx_domain  # domain known without a profile?
+
+    if ctx_profile == _PUBLIC_PROFILE:
+        if not domain:
+            raise typer.BadParameter(
+                "--profile public requires a domain. Pass a full URL or use --domain.",
+                param_hint="'--profile'",
+            )
+        return make_public_client(domain, ctx_timeout)
+
     cfg = load_config()
 
     if ctx_profile:
